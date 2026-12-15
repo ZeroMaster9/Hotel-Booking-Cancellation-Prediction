@@ -57,15 +57,15 @@ Data in Brief. Released under CC BY 4.0. The file is shipped unmodified in `data
 * 31,994 rows are exact duplicates of another row; after the leakage columns are removed, 32,252 are.
 * `company` is empty for 94% of the rows, `agent` for 14%, `country` for 488 rows, `children` for 4.
 * `children` is stored as a float, and `agent` and `company` are numeric IDs that are really categories.
-* 180 bookings have zero guests and one has a negative price.
+* 166 bookings are left with zero guests after de-duplication (180 in the raw file) and one has a negative price.
 * `assigned_room_type` is only written at check-in, so it cannot exist at prediction time.
 
 After cleaning, 86,971 bookings remain and 27.3% of them are cancellations. Every decision is
-logged in the notebook with a before/after row count.
+logged in the first notebook with a before/after row count.
 
-## What is in the notebook
+## What is in the notebooks
 
-`hotel_booking_cancellation_analysis.ipynb` runs top to bottom with no errors and is organised
+`hotel_booking_data_preparation_and_eda.ipynb` runs top to bottom with no errors and is organised
 around three questions:
 
 1. Which booking behaviour separates a cancelled booking from a kept one?
@@ -75,21 +75,23 @@ around three questions:
 The analysis covers eight variables with univariate and bivariate views, eight kinds of plots
 (histogram with KDE, box plot, violin plot, bar chart, horizontal bar chart, heat map, scatter plot,
 line plot), chi-square tests with Cramer's V, Mann-Whitney U tests, and Spearman correlations.
-Fifteen engineered columns are added, and feature selection combines a filter method (mutual
-information) with an embedded method (random-forest importance) before comparing the reduced set
-against the full set.
+Fifteen engineered columns are added in the first notebook. The second one,
+`hotel_booking_model.ipynb`, repeats the same cleaning and feature steps so it runs on its own, then
+does feature selection (filter plus embedded), compares the three algorithms, tunes the winner and
+saves the model the app loads.
 
 ## Repository layout
 
 ```
-hotel_booking_cancellation_analysis.ipynb   the whole analysis, executed
-app.py                                      Streamlit app that serves the model
-requirements.txt                            pinned dependencies
-data/hotel_bookings.csv                     the raw dataset, exactly as published
-models/preprocessor.joblib                  the fitted scaler and one-hot encoder
-models/final_model.joblib                   the fitted classifier
-models/model_metadata.json                  metrics, feature lists and the app defaults
-figures/                                    the plots the notebook saves
+hotel_booking_data_preparation_and_eda.ipynb   cleaning, engineered columns, exploration
+hotel_booking_model.ipynb                      feature selection, models, tuning, saved model
+app.py                                         Streamlit app that serves the model
+requirements.txt                               pinned dependencies
+data/hotel_bookings.csv                        the raw dataset, exactly as published
+models/preprocessor.joblib                     the fitted scaler and one-hot encoder
+models/final_model.joblib                      the fitted classifier
+models/model_metadata.json                     metrics, feature lists and the app defaults
+figures/                                       the plots both notebooks save
 ```
 
 ## Run it locally
@@ -100,9 +102,10 @@ pip install -r requirements.txt
 # the app
 streamlit run app.py
 
-# the analysis
-jupyter notebook hotel_booking_cancellation_analysis.ipynb
+# the analysis, then the model
+jupyter notebook hotel_booking_data_preparation_and_eda.ipynb
+jupyter notebook hotel_booking_model.ipynb
 ```
 
-The notebook takes about two minutes on a single core, writes the two model files into `models/`,
-and needs no other input than the CSV in `data/`.
+The two notebooks take about three minutes together on a single core. The model notebook writes the
+two model files into `models/`, and neither notebook needs any other input than the CSV in `data/`.

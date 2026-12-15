@@ -1,10 +1,8 @@
-"""Streamlit app for the hotel booking cancellation model.
+"""Streamlit app for the hotel cancellation model.
 
-The app loads the transformers and the classifier that the notebook saved, turns the
-form on the left into one booking row, returns the probability that the booking will
-be cancelled, and explains which fields are pushing that probability up or down.
-
-Run it locally with:
+Loads the preprocessor and the model that the notebook saves, turns the form into one
+booking row, prints the chance that the booking gets cancelled, and says which fields
+are pushing that chance up or down.
 
     streamlit run app.py
 """
@@ -41,13 +39,11 @@ CUSTOMER_TYPES = ["Transient", "Transient-Party", "Contract", "Group"]
 ROOM_TYPES = ["A", "B", "C", "D", "E", "F", "G", "H", "L", "P"]
 MEALS = ["BB", "HB", "FB", "SC", "Undefined"]
 
-# The years the app takes bookings for. The model was trained on 2015 to 2018 data, but the
-# calendar year is not one of its inputs, so a future stay is scored on the same patterns.
+# trained on 2015-2018 bookings, but the year is not one of the model's inputs, so a
+# 2026-2028 stay gets scored on the same patterns
 ARRIVAL_YEARS = [2026, 2027, 2028]
 
-# The fields the explanation walks through, in the order a hotelier thinks about them.
-# Each one is measured on its own: what the score would be if that single field were
-# the typical value instead of what was entered.
+# what the explanation walks through, in the order a receptionist would ask about it
 EXPLAINED_FIELDS = [
     ("lead_time", "lead time"),
     ("deposit_type", "deposit type"),
@@ -75,10 +71,9 @@ EXPLAINED_FIELDS = [
 ]
 
 REFERENCE_BOOKING = {
-    # What "a typical booking" means for the explanations: a two-night city-hotel stay
-    # booked about six weeks ahead at the average rate, with one special request and no
-    # deposit. Swapping one field of a real customer back to this value is how the app
-    # measures that field's push on the score.
+    # "a typical booking": two nights in the city hotel, booked about six weeks ahead,
+    # average rate, one special request, no deposit. Putting one field back to these
+    # values is how the app measures what that field did to the score.
     "hotel": "City Hotel",
     "lead_time": 45,
     "arrival_date_month": "August",
@@ -110,7 +105,7 @@ REFERENCE_BOOKING = {
 
 @st.cache_resource
 def load_artifacts():
-    """Load the saved transformers, the saved model and the metadata once per session."""
+    """Read the three files once and let streamlit keep them."""
     preprocessor = joblib.load(PREPROCESSOR_PATH)
     model = joblib.load(MODEL_PATH)
     metadata = json.loads(METADATA_PATH.read_text())
@@ -118,11 +113,7 @@ def load_artifacts():
 
 
 def engineer_features(df, top_countries):
-    """Build the engineered columns exactly as section 5 of the notebook builds them.
-
-    Keeping this in step with the notebook is what lets the app reuse the saved
-    transformers: the model was fitted on these columns, so it must see the same ones.
-    """
+    """The same engineered columns as the notebook, the model was fitted on these."""
     df = df.copy()
     df["total_nights"] = df["stays_in_weekend_nights"] + df["stays_in_week_nights"]
     df["total_guests"] = df["adults"] + df["children"] + df["babies"]
@@ -157,7 +148,7 @@ def engineer_features(df, top_countries):
 
 
 def predict_probabilities(preprocessor, model, bookings, metadata):
-    """Score one or many booking rows and return the probability of cancellation."""
+    """Probability of cancellation for one or more booking rows."""
     engineered = engineer_features(bookings, metadata["top_countries"])
     model_input = engineered.reindex(columns=metadata["model_input_columns"], fill_value=0)
     return model.predict_proba(preprocessor.transform(model_input))[:, 1]
@@ -208,13 +199,13 @@ GUEST_WORDS = {"adults": ("adult", "adults"), "children": ("child", "children"),
 
 
 def counted(value, singular, plural=None):
-    """Write a number with the right singular or plural word after it."""
+    """'3 days', '1 day'."""
     word = singular if value == 1 else (plural or singular + "s")
     return f"{value:,.0f} {word}"
 
 
 def describe_factor(field, value, reference):
-    """Put one field's value in plain words a non-technical reader can follow."""
+    """One field's value in plain words."""
     if field == "lead_time":
         return (
             f"Booked {counted(value, 'day')} before arrival, "
@@ -285,13 +276,9 @@ def describe_factor(field, value, reference):
 
 
 def explain_prediction(preprocessor, model, booking, metadata, probability):
-    """Measure what each field contributes by swapping it back to the typical value.
-
-    The model is asked one counterfactual question per field: "if this field had been
-    the typical value instead of what was entered, what would the score be?" The gap
-    between that answer and the real score is that field's push. Nothing is estimated
-    or approximated: the same model and the same transformers produce both numbers, so
-    the explanation cannot drift away from the score it explains.
+    """What each field did to the score: set that field back to the typical value, ask the
+    model again, and the gap between the two answers is the field's push. Same model and
+    same transformers both times, so the explanation cannot drift from the score.
     """
     reference = REFERENCE_BOOKING
     swapped_rows = []
@@ -327,8 +314,8 @@ def explain_prediction(preprocessor, model, booking, metadata, probability):
             }
         )
 
-    # Market segment and booking channel often say the same thing ("direct" on both),
-    # so keep only the one that moves the score more.
+    # market segment and channel often say the same thing ("direct" on both), so keep
+    # only the one that moves the score more
     paired = {"market_segment", "distribution_channel"}
     both_present = [factor for factor in factors if factor["field"] in paired]
     if len(both_present) == 2:
@@ -348,13 +335,13 @@ def explain_prediction(preprocessor, model, booking, metadata, probability):
 
 
 def options_with(default, options):
-    """Make sure the saved default is selectable, even if it is not in the usual list."""
+    """Keep the saved default in the list even when it is not a usual option."""
     default = str(default)
     return [default] + [option for option in options if str(option) != default]
 
 
 def example(**overrides):
-    """Start from the typical booking and change only the fields this customer changes."""
+    """Typical booking with a few fields changed."""
     booking = dict(REFERENCE_BOOKING)
     booking["arrival_date_year"] = 2026
     booking.update(overrides)
@@ -407,7 +394,7 @@ DEFAULT_PRESET = "Family, booked four months ahead"
 
 
 def initial_state(metadata):
-    """The first value of every form field, taken from the customer the app opens with."""
+    """First value of every form field, taken from the preset the app opens with."""
     booking = PRESETS[DEFAULT_PRESET]
     return {
         "hotel": str(booking["hotel"]),
@@ -441,7 +428,7 @@ def initial_state(metadata):
 
 
 def apply_preset(metadata):
-    """Let the visitor load one of the example customers, or leave the form alone."""
+    """Load an example customer into the form."""
     st.sidebar.subheader("Example customer")
     choice = st.sidebar.selectbox(
         "Start from", list(PRESETS), key="preset_choice", label_visibility="collapsed"
@@ -458,7 +445,7 @@ def apply_preset(metadata):
 
 
 def build_booking_from_form():
-    """Read the form and return one complete booking row built from the widget values."""
+    """One booking row built from the widget values."""
     left, right = st.columns(2)
 
     with left:
@@ -543,19 +530,19 @@ def render_result(probability, flagged, metadata, threshold):
 
 
 def points(delta):
-    """Write a change in probability as percentage points, with the right singular or plural."""
+    """+3 points, -1 point."""
     value = round(delta * 100)
     return f"{value:+.0f} point" if abs(value) == 1 else f"{value:+.0f} points"
 
 
 def point_count(delta):
-    """How many points a change is worth, as words for a sentence."""
+    """'3 points' for a sentence."""
     value = abs(round(delta * 100))
     return "1 point" if value == 1 else f"{value} points"
 
 
 def show_value(value):
-    """Print a field value the way the table should show it."""
+    """How a value shows up in the table."""
     if isinstance(value, float) and value.is_integer():
         return f"{value:,.0f}"
     if isinstance(value, float):
@@ -564,7 +551,7 @@ def show_value(value):
 
 
 def plain_outcome(probability):
-    """Say the chance in a way anyone can picture, without percentages alone."""
+    """The chance as "about 4 in 10", not just a percentage."""
     percent = probability * 100
     if probability < 0.05:
         return f"fewer than 1 in 10 bookings like this one get cancelled ({percent:.0f}% chance)"
@@ -574,7 +561,7 @@ def plain_outcome(probability):
 
 
 def plain_reason(field, value, typical, delta):
-    """Explain one detail as a cause a hotelier would recognise, in everyday words."""
+    """Why one detail matters, in words a receptionist would use."""
     higher = delta > 0
     if field == "lead_time":
         if higher:
@@ -684,10 +671,10 @@ def plain_reason(field, value, typical, delta):
 
 
 def render_explanations(toward, away, probability, threshold, flagged):
-    """Show the reasons twice: once for the front desk, once for whoever reads the model."""
+    """The reasons twice: once for the front desk, once for whoever has to justify the score."""
     st.subheader("Why the model says this")
 
-    # ---- part one: for the people working the booking, no statistics needed ----
+    # front desk version first, no statistics in it
     st.markdown("#### For the front desk")
     st.markdown(f"**Put simply:** {plain_outcome(probability)}. These are the things moving that number.")
 
@@ -721,7 +708,7 @@ def render_explanations(toward, away, probability, threshold, flagged):
         "not add up to the total: the model looks at all of them together."
     )
 
-    # ---- part two: for whoever has to justify the score ----
+    # then the same thing with the numbers in it
     st.markdown("#### For the analyst")
     st.write(
         "Every detail is measured the same way: the saved pipeline re-scores this booking with "
