@@ -65,7 +65,7 @@ logged in the first notebook with a before/after row count.
 
 ## What is in the notebooks
 
-`hotel_booking_data_preparation_and_eda.ipynb` runs top to bottom with no errors and is organised
+`hotel_booking_data_analysis.ipynb` runs top to bottom with no errors and is organised
 around three questions:
 
 1. Which booking behaviour separates a cancelled booking from a kept one?
@@ -83,7 +83,7 @@ saves the model the app loads.
 ## Repository layout
 
 ```
-hotel_booking_data_preparation_and_eda.ipynb   cleaning, engineered columns, exploration
+hotel_booking_data_analysis.ipynb   cleaning, engineered columns, exploration
 hotel_booking_model.ipynb                      feature selection, models, tuning, saved model
 app.py                                         Streamlit app that serves the model
 requirements.txt                               pinned dependencies
@@ -103,7 +103,7 @@ pip install -r requirements.txt
 streamlit run app.py
 
 # the analysis, then the model
-jupyter notebook hotel_booking_data_preparation_and_eda.ipynb
+jupyter notebook hotel_booking_data_analysis.ipynb
 jupyter notebook hotel_booking_model.ipynb
 ```
 
